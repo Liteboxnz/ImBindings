@@ -42,6 +42,12 @@
 [Bb]uild/
 [Bb]uild-*/
 cmake-build-*/
+dist/
+stage/
+artifacts/
+nupkg/
+[Bb]in/
+[Oo]bj/
 
 # CMake generated files
 CMakeFiles/

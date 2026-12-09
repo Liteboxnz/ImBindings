@@ -1,0 +1,172 @@
+cmake_minimum_required(VERSION 3.20)
+
+# Static Dear ImGui for win-x64, linux-x64, osx-x64, osx-arm64, and browser-wasm.
+#
+# Desktop (from this tree, after the imgui submodule is checked out):
+#   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+#   cmake --build build --config Release
+#   cmake --install build --config Release --prefix dist
+#
+# wasm32 (emsdk on PATH):
+#   emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release -DIMBIND_RID=browser-wasm
+#   cmake --build build-wasm --config Release
+#   cmake --install build-wasm --config Release --prefix dist
+#
+# Install layout matches a NuGet package that flows through buildTransitive:
+#   buildTransitive/ImBindings.ImGui.targets
+#   include/                         public headers + imconfig_bindings.h
+#   runtimes/<rid>/native/           imgui.lib or libimgui.a
+#   layout/<rid>.json                sizeof/offsetof report from the probe
+#
+# IMBIND_RID defaults from the host. Set it explicitly in CI.
+
+project(ImBindings LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/imgui" CACHE PATH "Path to the Dear ImGui checkout")
+if(NOT EXISTS "${IMGUI_DIR}/imgui.h")
+    message(FATAL_ERROR "Dear ImGui headers not found at ${IMGUI_DIR}. Check out the submodule: git submodule update --init external/imgui")
+endif()
+
+set(IMBIND_RID "" CACHE STRING "NuGet/runtime identifier: win-x64, linux-x64, osx-x64, osx-arm64, browser-wasm")
+if(NOT IMBIND_RID)
+    if(EMSCRIPTEN)
+        set(IMBIND_RID "browser-wasm")
+    elseif(WIN32)
+        set(IMBIND_RID "win-x64")
+    elseif(APPLE)
+        if(CMAKE_OSX_ARCHITECTURES MATCHES "x86_64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+            set(IMBIND_RID "osx-x64")
+        else()
+            set(IMBIND_RID "osx-arm64")
+        endif()
+    else()
+        set(IMBIND_RID "linux-x64")
+    endif()
+endif()
+
+option(IMBIND_BUILD_PROBE "Build the layout probe and install layout/<rid>.json" ON)
+option(IMBIND_BUILD_DEMO "Also build imgui_demo from imgui_demo.cpp" OFF)
+
+execute_process(
+    COMMAND git -C "${IMGUI_DIR}" rev-parse HEAD
+    OUTPUT_VARIABLE IMBIND_IMGUI_GIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE IMBIND_GIT_RESULT
+    ERROR_QUIET
+)
+if(NOT IMBIND_GIT_RESULT EQUAL 0)
+    set(IMBIND_IMGUI_GIT "")
+endif()
+
+set(IMBIND_SOURCES
+    "${IMGUI_DIR}/imgui.cpp"
+    "${IMGUI_DIR}/imgui_draw.cpp"
+    "${IMGUI_DIR}/imgui_tables.cpp"
+    "${IMGUI_DIR}/imgui_widgets.cpp"
+)
+
+add_library(imgui STATIC ${IMBIND_SOURCES})
+add_library(ImBindings::imgui ALIAS imgui)
+
+target_include_directories(imgui PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${IMGUI_DIR}>
+    $<INSTALL_INTERFACE:include>
+)
+
+# Quoted form so the compiler receives the header name, including the quotes.
+target_compile_definitions(imgui PUBLIC "IMGUI_USER_CONFIG=\"imconfig_bindings.h\"")
+
+if(MSVC)
+    target_compile_options(imgui PRIVATE /W3 /Zc:wchar_t /EHsc)
+else()
+    # Emscripten's default char is unsigned. Desktop ABIs we target use signed
+    # char. Force signed char so a `char` field has the same value range everywhere.
+    # Size is 1 either way; this is about values, not padding.
+    target_compile_options(imgui PRIVATE -Wall -Wextra -Wno-unused-parameter -fsigned-char)
+endif()
+
+if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
+    target_link_libraries(imgui PUBLIC m)
+endif()
+
+set_target_properties(imgui PROPERTIES
+    OUTPUT_NAME "imgui"
+    DEBUG_POSTFIX ""
+)
+
+if(IMBIND_BUILD_DEMO)
+    add_library(imgui_demo STATIC "${IMGUI_DIR}/imgui_demo.cpp")
+    target_link_libraries(imgui_demo PUBLIC imgui)
+    set_target_properties(imgui_demo PROPERTIES OUTPUT_NAME "imgui_demo" DEBUG_POSTFIX "")
+    if(NOT MSVC)
+        target_compile_options(imgui_demo PRIVATE -Wno-unused-parameter -fsigned-char)
+    endif()
+    install(TARGETS imgui_demo ARCHIVE DESTINATION "runtimes/${IMBIND_RID}/native")
+endif()
+
+install(TARGETS imgui ARCHIVE DESTINATION "runtimes/${IMBIND_RID}/native")
+
+install(FILES
+    "${IMGUI_DIR}/imgui.h"
+    "${IMGUI_DIR}/imgui_internal.h"
+    "${IMGUI_DIR}/imconfig.h"
+    "${IMGUI_DIR}/imstb_rectpack.h"
+    "${IMGUI_DIR}/imstb_textedit.h"
+    "${IMGUI_DIR}/imstb_truetype.h"
+    "${IMGUI_DIR}/LICENSE.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/imconfig_bindings.h"
+    DESTINATION include
+)
+
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/ImBindings.ImGui.targets"
+    DESTINATION buildTransitive
+)
+
+if(IMBIND_BUILD_PROBE)
+    add_executable(imgui_layout_probe "${CMAKE_CURRENT_SOURCE_DIR}/src/layout_probe.cpp")
+    target_link_libraries(imgui_layout_probe PRIVATE imgui)
+    target_compile_definitions(imgui_layout_probe PRIVATE "IMBIND_RID=\"${IMBIND_RID}\"")
+    if(IMBIND_IMGUI_GIT)
+        target_compile_definitions(imgui_layout_probe PRIVATE "IMBIND_IMGUI_GIT=\"${IMBIND_IMGUI_GIT}\"")
+    endif()
+
+    if(MSVC)
+        target_compile_options(imgui_layout_probe PRIVATE /W3 /EHsc)
+    else()
+        target_compile_options(imgui_layout_probe PRIVATE -Wall -Wno-invalid-offsetof -fsigned-char)
+    endif()
+
+    if(WIN32)
+        # imgui.cpp pulls clipboard, shell, and IME. MSVC auto-links these via
+        # pragma comment; MinGW and clang do not.
+        target_link_libraries(imgui_layout_probe PRIVATE user32 imm32 shell32)
+    endif()
+
+    set(_probe_json "${CMAKE_BINARY_DIR}/layout.json")
+    if(EMSCRIPTEN)
+        # The probe writes layout.json through fopen. NODERAWFS lets that hit
+        # the host filesystem when the wasm is launched under node.
+        target_link_options(imgui_layout_probe PRIVATE "-sNODERAWFS=1" "-sEXIT_RUNTIME=1")
+        find_program(IMBIND_NODE node REQUIRED)
+        add_custom_command(TARGET imgui_layout_probe POST_BUILD
+            COMMAND "${IMBIND_NODE}" "$<TARGET_FILE:imgui_layout_probe>" "${_probe_json}"
+            BYPRODUCTS "${_probe_json}"
+            VERBATIM
+        )
+    else()
+        add_custom_command(TARGET imgui_layout_probe POST_BUILD
+            COMMAND "$<TARGET_FILE:imgui_layout_probe>" "${_probe_json}"
+            BYPRODUCTS "${_probe_json}"
+            VERBATIM
+        )
+    endif()
+
+    install(FILES "${_probe_json}" DESTINATION layout RENAME "${IMBIND_RID}.json")
+endif()

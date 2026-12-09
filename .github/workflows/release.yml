@@ -1,0 +1,146 @@
+name: Build static libraries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Tag pushes (v*) build every RID and publish one GitHub Release containing
+# the merged tree, a zip, and ImBindings.ImGui.<version>.nupkg.
+# workflow_dispatch builds and uploads the per-RID artifacts only.
+#
+# browser-wasm is wasm32, produced with the emsdk version pinned below.
+# Link that .a with a .NET browser-wasm SDK that uses a compatible emscripten.
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+            generator: vs
+          - rid: linux-x64
+            os: ubuntu-latest
+            generator: ninja
+          - rid: osx-arm64
+            os: macos-latest
+            generator: ninja
+          - rid: osx-x64
+            os: macos-latest
+            generator: ninja
+            extra: -DCMAKE_OSX_ARCHITECTURES=x86_64
+          - rid: browser-wasm
+            os: ubuntu-latest
+            generator: emcmake
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Emscripten
+        if: matrix.rid == 'browser-wasm'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.15
+          actions-cache-folder: emsdk-cache
+
+      - name: Configure
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra="${{ matrix.extra }}"
+          case "${{ matrix.generator }}" in
+            emcmake)
+              emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMBIND_RID="${{ matrix.rid }}"
+              ;;
+            ninja)
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMBIND_RID="${{ matrix.rid }}" ${extra}
+              ;;
+            vs)
+              cmake -S . -B build -A x64 -DIMBIND_RID="${{ matrix.rid }}"
+              ;;
+          esac
+
+      - name: Build and install
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build --config Release
+          cmake --install build --config Release --prefix dist
+
+      - name: Upload install tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.rid }}
+          path: dist
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download RID artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: artifacts
+          merge-multiple: false
+
+      - name: Stage package
+        run: |
+          set -euo pipefail
+          python3 scripts/stage_release.py --artifacts artifacts --stage stage
+          version="${GITHUB_REF_NAME#v}"
+          echo "PACKAGE_VERSION=${version}" >> "$GITHUB_ENV"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          dotnet restore packaging/ImBindings.ImGui.csproj
+          dotnet pack packaging/ImBindings.ImGui.csproj \
+            -p:PackageVersion="${PACKAGE_VERSION}" \
+            -p:NuspecBasePath="${GITHUB_WORKSPACE}/stage" \
+            -o nupkg \
+            --no-build
+          python3 - <<'PY'
+          import hashlib, pathlib, shutil, zipfile
+          root = pathlib.Path("stage")
+          zip_path = pathlib.Path("nupkg") / "ImBindings.ImGui-native.zip"
+          with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob("*")):
+                  if path.is_file():
+                      archive.write(path, path.relative_to(root).as_posix())
+          digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+          checksums = pathlib.Path("nupkg/SHA256SUMS")
+          lines = [f"{digest}  {zip_path.name}"]
+          for nupkg in sorted(pathlib.Path("nupkg").glob("*.nupkg")):
+              lines.append(f"{hashlib.sha256(nupkg.read_bytes()).hexdigest()}  {nupkg.name}")
+          checksums.write_text("\n".join(lines) + "\n")
+          PY
+
+      - name: GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            nupkg/*

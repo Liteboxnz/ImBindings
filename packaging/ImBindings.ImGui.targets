@@ -1,0 +1,45 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    Imported through the NuGet buildTransitive folder, so a project that
+    references this package only indirectly still links the static library.
+
+    RuntimeIdentifier selects the archive:
+      win-x64, linux-x64, osx-x64, osx-arm64  -> NativeAOT NativeLibrary
+      browser-wasm                            -> NativeFileReference (.NET wasm SDK)
+
+    These are static archives. A JIT app that P/Invokes a shared library will
+    not load them; link them into a NativeAOT publish or a browser-wasm build.
+    The header include path is exported for binding generators.
+  -->
+
+  <PropertyGroup>
+    <_ImBindingsRoot>$(MSBuildThisFileDirectory)..\</_ImBindingsRoot>
+    <ImBindingsImGuiInclude Condition="'$(ImBindingsImGuiInclude)' == ''">$(_ImBindingsRoot)include\</ImBindingsImGuiInclude>
+    <_ImBindingsRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_ImBindingsRid>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'win-x64'">
+    <ImBindingsImGuiLib>$(_ImBindingsRoot)runtimes\win-x64\native\imgui.lib</ImBindingsImGuiLib>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'linux-x64'">
+    <ImBindingsImGuiLib>$(_ImBindingsRoot)runtimes\linux-x64\native\libimgui.a</ImBindingsImGuiLib>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'osx-x64'">
+    <ImBindingsImGuiLib>$(_ImBindingsRoot)runtimes\osx-x64\native\libimgui.a</ImBindingsImGuiLib>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'osx-arm64'">
+    <ImBindingsImGuiLib>$(_ImBindingsRoot)runtimes\osx-arm64\native\libimgui.a</ImBindingsImGuiLib>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'browser-wasm'">
+    <ImBindingsImGuiLib>$(_ImBindingsRoot)runtimes\browser-wasm\native\libimgui.a</ImBindingsImGuiLib>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_ImBindingsRid)' == 'browser-wasm' and '$(ImBindingsImGuiLib)' != ''">
+    <NativeFileReference Include="$(ImBindingsImGuiLib)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(_ImBindingsRid)' != 'browser-wasm' and '$(PublishAot)' == 'true' and '$(ImBindingsImGuiLib)' != ''">
+    <NativeLibrary Include="$(ImBindingsImGuiLib)" />
+    <DirectPInvoke Include="imgui" />
+  </ItemGroup>
+</Project>
