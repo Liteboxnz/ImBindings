@@ -162,6 +162,43 @@ void write_report()
         FIELD(ImGuiIO, InputQueueCharacters);
         end_type();
     }
+    {
+        begin_type("ImDrawData", sizeof(ImDrawData), alignof(ImDrawData));
+        OPEN_FIELDS;
+        FIELD(ImDrawData, Valid);
+        FIELD(ImDrawData, TotalIdxCount);
+        FIELD(ImDrawData, TotalVtxCount);
+        FIELD(ImDrawData, CmdLists);
+        FIELD(ImDrawData, DisplayPos);
+        FIELD(ImDrawData, DisplaySize);
+        FIELD(ImDrawData, FramebufferScale);
+        FIELD(ImDrawData, Textures);
+        end_type();
+    }
+    {
+        begin_type("ImDrawList", sizeof(ImDrawList), alignof(ImDrawList));
+        OPEN_FIELDS;
+        FIELD(ImDrawList, CmdBuffer);
+        FIELD(ImDrawList, IdxBuffer);
+        FIELD(ImDrawList, VtxBuffer);
+        end_type();
+    }
+    {
+        begin_type("ImTextureData", sizeof(ImTextureData), alignof(ImTextureData));
+        OPEN_FIELDS;
+        FIELD(ImTextureData, Status);
+        FIELD(ImTextureData, TexID);
+        FIELD(ImTextureData, Format);
+        FIELD(ImTextureData, Width);
+        FIELD(ImTextureData, Height);
+        FIELD(ImTextureData, BytesPerPixel);
+        FIELD(ImTextureData, Pixels);
+        FIELD(ImTextureData, UpdateRect);
+        FIELD(ImTextureData, Updates);
+        FIELD(ImTextureData, UnusedFrames);
+        FIELD(ImTextureData, WantDestroyNextFrame);
+        end_type();
+    }
 
     std::fprintf(g_out, "\n  }\n}\n");
 }

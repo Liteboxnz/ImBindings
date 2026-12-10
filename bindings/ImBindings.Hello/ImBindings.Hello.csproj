@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- Desktop links the static library with NativeAOT. browser-wasm uses the package's NativeFileReference instead. -->
+    <!-- JIT: dotnet run (loads native/<host>/imgui.dll). NativeAOT: dotnet publish -r win-x64 (links imgui.lib). -->
     <PublishAot Condition="'$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != 'browser-wasm'">true</PublishAot>
     <!-- Local sample links the libraries already built into release/. The packed package does the same via buildTransitive. -->
     <ImBindingsNativeRoot>$(MSBuildThisFileDirectory)..\..\release\native\</ImBindingsNativeRoot>

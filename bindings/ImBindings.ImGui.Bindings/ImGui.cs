@@ -85,6 +85,99 @@ public static class ImGui
         return Native.SliderFloat((nint)buffer, ref value, min, max) != 0;
     }
 
+    /// <summary>
+    /// <paramref name="buffer"/> is the widget storage, including the trailing 0. Dear ImGui writes into it.
+    /// </summary>
+    public static unsafe bool InputText(ReadOnlySpan<byte> label, Span<byte> buffer, ImGuiInputTextFlags flags = ImGuiInputTextFlags.None)
+    {
+        if (buffer.Length == 0)
+            return false;
+        var labelBuffer = stackalloc byte[label.Length + 1];
+        Utf8.Terminate(label, new Span<byte>(labelBuffer, label.Length + 1));
+        fixed (byte* text = buffer)
+            return Native.InputText((nint)labelBuffer, (nint)text, buffer.Length, (int)flags) != 0;
+    }
+
+    public static bool InputText(ReadOnlySpan<byte> label, ref string text, int capacity = 256, ImGuiInputTextFlags flags = ImGuiInputTextFlags.None)
+    {
+        text ??= "";
+        var bytes = Encoding.UTF8.GetBytes(text);
+        if (capacity < bytes.Length + 1)
+            capacity = bytes.Length + 1;
+        var buffer = new byte[capacity];
+        bytes.CopyTo(buffer, 0);
+        var changed = InputText(label, buffer, flags);
+        var end = Array.IndexOf(buffer, (byte)0);
+        if (end < 0)
+            end = buffer.Length;
+        text = Encoding.UTF8.GetString(buffer, 0, end);
+        return changed;
+    }
+
+    public static unsafe bool TreeNode(ReadOnlySpan<byte> label)
+    {
+        var buffer = stackalloc byte[label.Length + 1];
+        Utf8.Terminate(label, new Span<byte>(buffer, label.Length + 1));
+        return Native.TreeNode((nint)buffer) != 0;
+    }
+
+    public static unsafe bool TreeNodeEx(ReadOnlySpan<byte> label, ImGuiTreeNodeFlags flags)
+    {
+        var buffer = stackalloc byte[label.Length + 1];
+        Utf8.Terminate(label, new Span<byte>(buffer, label.Length + 1));
+        return Native.TreeNodeEx((nint)buffer, (int)flags) != 0;
+    }
+
+    public static void TreePop() => Native.TreePop();
+
+    public static unsafe bool CollapsingHeader(ReadOnlySpan<byte> label, ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags.None)
+    {
+        var buffer = stackalloc byte[label.Length + 1];
+        Utf8.Terminate(label, new Span<byte>(buffer, label.Length + 1));
+        return Native.CollapsingHeader((nint)buffer, (int)flags) != 0;
+    }
+
+    public static unsafe bool BeginTable(ReadOnlySpan<byte> id, int columns, ImGuiTableFlags flags = ImGuiTableFlags.None, Vec2 outerSize = default, float innerWidth = 0f)
+    {
+        var buffer = stackalloc byte[id.Length + 1];
+        Utf8.Terminate(id, new Span<byte>(buffer, id.Length + 1));
+        return Native.BeginTable((nint)buffer, columns, (int)flags, outerSize.X, outerSize.Y, innerWidth) != 0;
+    }
+
+    public static void EndTable() => Native.EndTable();
+
+    public static unsafe void TableSetupColumn(ReadOnlySpan<byte> label, ImGuiTableColumnFlags flags = ImGuiTableColumnFlags.None, float initWidthOrWeight = 0f)
+    {
+        var buffer = stackalloc byte[label.Length + 1];
+        Utf8.Terminate(label, new Span<byte>(buffer, label.Length + 1));
+        Native.TableSetupColumn((nint)buffer, (int)flags, initWidthOrWeight);
+    }
+
+    public static void TableHeadersRow() => Native.TableHeadersRow();
+
+    public static void TableNextRow(float minRowHeight = 0f) => Native.TableNextRow(0, minRowHeight);
+
+    public static bool TableNextColumn() => Native.TableNextColumn() != 0;
+
+    public static void Image(ulong textureId, Vec2 size) =>
+        Native.Image(textureId, size.X, size.Y, 0f, 0f, 1f, 1f);
+
+    public static void Image(ulong textureId, Vec2 size, Vec2 uv0, Vec2 uv1) =>
+        Native.Image(textureId, size.X, size.Y, uv0.X, uv0.Y, uv1.X, uv1.Y);
+
+    public static unsafe void ShowDemoWindow(ref bool open)
+    {
+        byte openByte = open ? (byte)1 : (byte)0;
+        Native.ShowDemoWindow((nint)(&openByte));
+        open = openByte != 0;
+    }
+
+    public static void ShowDemoWindow() => Native.ShowDemoWindow(0);
+
+    public static int PlatformTextureCount => Native.PlatformIoGetTextureCount();
+
+    public static ImTextureData GetPlatformTexture(int index) => new(Native.PlatformIoGetTexture(index));
+
     internal static unsafe string FromUtf8(nint pointer)
     {
         var start = (byte*)pointer;

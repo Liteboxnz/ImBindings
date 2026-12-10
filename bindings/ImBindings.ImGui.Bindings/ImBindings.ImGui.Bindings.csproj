@@ -6,6 +6,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>ImBindings</RootNamespace>
     <AssemblyName>ImBindings.ImGui</AssemblyName>
-    <Description>C# bindings for the ImBindings.ImGui static libraries. The same API is used on desktop NativeAOT and browser-wasm.</Description>
+    <Description>C# bindings for the ImBindings.ImGui native libraries. The same API is used on desktop NativeAOT, a JIT host that loads the shared library, and browser-wasm.</Description>
   </PropertyGroup>
 </Project>

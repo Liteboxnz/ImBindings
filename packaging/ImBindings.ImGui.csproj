@@ -6,7 +6,7 @@
     <IsPackable>true</IsPackable>
     <PackageId>ImBindings.ImGui</PackageId>
     <Authors>ImBindings</Authors>
-    <Description>Dear ImGui for win-x64, linux-x64, osx-x64, osx-arm64, and browser-wasm. One package contains the C# bindings and the static libraries. Archives live under native/ and are passed to the linker only, so a browser-wasm publish does not copy them into the site.</Description>
+    <Description>Dear ImGui for win-x64, linux-x64, osx-x64, osx-arm64, and browser-wasm. One package contains the C# bindings, the static libraries used by NativeAOT and browser-wasm, and a shared library a JIT host can load. Static archives are passed to the linker only, so a browser-wasm publish does not copy them into the site.</Description>
     <PackageLicenseFile>include/LICENSE.txt</PackageLicenseFile>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <NoWarn>$(NoWarn);NU5104;NU5125;NU5128</NoWarn>

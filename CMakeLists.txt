@@ -15,8 +15,14 @@ cmake_minimum_required(VERSION 3.20)
 # Install layout matches a NuGet package that flows through buildTransitive:
 #   buildTransitive/ImBindings.ImGui.targets
 #   include/                         public headers + imconfig_bindings.h
-#   native/<rid>/                    imgui.lib or libimgui.a (link input, not a runtime asset)
+#   native/<rid>/                    static archive, plus a shared library for JIT
 #   layout/<rid>.json                sizeof/offsetof report from the probe
+#
+# The static archive is the NativeAOT and browser-wasm link input. On Windows
+# it is built with the static CRT (/MT). NativeAOT's link line retargets the
+# Universal CRT to ucrt.dll; /MD would embed MSVCRT and warn LNK4098.
+# The shared library (imgui.dll, libimgui.so, libimgui.dylib) uses the dynamic
+# CRT so a JIT `dotnet run` can load it. browser-wasm stays static.
 #
 # IMBIND_RID defaults from the host. Set it explicitly in CI.
 
@@ -50,7 +56,7 @@ if(NOT IMBIND_RID)
 endif()
 
 option(IMBIND_BUILD_PROBE "Build the layout probe and install layout/<rid>.json" ON)
-option(IMBIND_BUILD_DEMO "Also build imgui_demo from imgui_demo.cpp" OFF)
+option(IMBIND_BUILD_SHARED "Also build a shared library a JIT host can P/Invoke" ON)
 
 execute_process(
     COMMAND git -C "${IMGUI_DIR}" rev-parse HEAD
@@ -68,50 +74,65 @@ set(IMBIND_SOURCES
     "${IMGUI_DIR}/imgui_draw.cpp"
     "${IMGUI_DIR}/imgui_tables.cpp"
     "${IMGUI_DIR}/imgui_widgets.cpp"
+    "${IMGUI_DIR}/imgui_demo.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/imbindings_api.cpp"
 )
 
+function(imbind_configure_library target)
+    target_include_directories(${target} PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${IMGUI_DIR}>
+        $<INSTALL_INTERFACE:include>
+    )
+    # Quoted form so the compiler receives the header name, including the quotes.
+    target_compile_definitions(${target} PUBLIC "IMGUI_USER_CONFIG=\"imconfig_bindings.h\"")
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W3 /Zc:wchar_t /EHsc)
+    else()
+        # Emscripten's default char is unsigned. Desktop ABIs we target use signed
+        # char. Force signed char so a `char` field has the same value range everywhere.
+        # Size is 1 either way; this is about values, not padding.
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wno-unused-parameter -fsigned-char)
+    endif()
+    if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
+        target_link_libraries(${target} PUBLIC m)
+    endif()
+endfunction()
+
 add_library(imgui STATIC ${IMBIND_SOURCES})
 add_library(ImBindings::imgui ALIAS imgui)
-
-target_include_directories(imgui PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<BUILD_INTERFACE:${IMGUI_DIR}>
-    $<INSTALL_INTERFACE:include>
-)
-
-# Quoted form so the compiler receives the header name, including the quotes.
-target_compile_definitions(imgui PUBLIC "IMGUI_USER_CONFIG=\"imconfig_bindings.h\"")
-
-if(MSVC)
-    target_compile_options(imgui PRIVATE /W3 /Zc:wchar_t /EHsc)
-else()
-    # Emscripten's default char is unsigned. Desktop ABIs we target use signed
-    # char. Force signed char so a `char` field has the same value range everywhere.
-    # Size is 1 either way; this is about values, not padding.
-    target_compile_options(imgui PRIVATE -Wall -Wextra -Wno-unused-parameter -fsigned-char)
-endif()
-
-if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
-    target_link_libraries(imgui PUBLIC m)
-endif()
-
+imbind_configure_library(imgui)
 set_target_properties(imgui PROPERTIES
     OUTPUT_NAME "imgui"
     DEBUG_POSTFIX ""
 )
-
-if(IMBIND_BUILD_DEMO)
-    add_library(imgui_demo STATIC "${IMGUI_DIR}/imgui_demo.cpp")
-    target_link_libraries(imgui_demo PUBLIC imgui)
-    set_target_properties(imgui_demo PROPERTIES OUTPUT_NAME "imgui_demo" DEBUG_POSTFIX "")
-    if(NOT MSVC)
-        target_compile_options(imgui_demo PRIVATE -Wno-unused-parameter -fsigned-char)
-    endif()
-    install(TARGETS imgui_demo ARCHIVE DESTINATION "native/${IMBIND_RID}")
+if(MSVC)
+    # NativeAOT links libcmt and then forces ucrt.dll. A /MD archive embeds
+    # MSVCRT and the publish warns LNK4098.
+    set_property(TARGET imgui PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
 install(TARGETS imgui ARCHIVE DESTINATION "native/${IMBIND_RID}")
+
+if(IMBIND_BUILD_SHARED AND NOT EMSCRIPTEN)
+    add_library(imgui_shared SHARED ${IMBIND_SOURCES})
+    imbind_configure_library(imgui_shared)
+    set_target_properties(imgui_shared PROPERTIES
+        OUTPUT_NAME "imgui"
+        # Keep the import library out of the static archive's name on Windows.
+        ARCHIVE_OUTPUT_NAME "imgui_import"
+        DEBUG_POSTFIX ""
+        WINDOWS_EXPORT_ALL_SYMBOLS ON
+    )
+    if(MSVC)
+        set_property(TARGET imgui_shared PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    endif()
+    install(TARGETS imgui_shared
+        RUNTIME DESTINATION "native/${IMBIND_RID}"
+        LIBRARY DESTINATION "native/${IMBIND_RID}"
+        ARCHIVE DESTINATION "native/${IMBIND_RID}/import"
+    )
+endif()
 
 install(FILES
     "${IMGUI_DIR}/imgui.h"
@@ -141,6 +162,7 @@ if(IMBIND_BUILD_PROBE)
 
     if(MSVC)
         target_compile_options(imgui_layout_probe PRIVATE /W3 /EHsc)
+        set_property(TARGET imgui_layout_probe PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     else()
         target_compile_options(imgui_layout_probe PRIVATE -Wall -Wno-invalid-offsetof -fsigned-char)
     endif()

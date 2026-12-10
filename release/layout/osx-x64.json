@@ -26,6 +26,9 @@
     "ImGuiStoragePair": {"size": 16, "align": 8, "fields": {"key": 0, "val_i": 8, "val_p": 8}},
     "ImGuiPayload": {"size": 64, "align": 8, "fields": {"Data": 0, "DataSize": 8, "DataType": 24, "Preview": 57, "Delivery": 58}},
     "ImGuiStyle": {"size": 1388, "align": 4, "fields": {"FontSizeBase": 0, "Colors": 344, "DockingNodeHasCloseButton": 308, "AntiAliasedLines": 332}},
-    "ImGuiIO": {"size": 3088, "align": 8, "fields": {"ConfigFlags": 0, "IniFilename": 32, "Fonts": 56, "WantCaptureMouse": 200, "MousePos": 248, "InputQueueCharacters": 3064}}
+    "ImGuiIO": {"size": 3088, "align": 8, "fields": {"ConfigFlags": 0, "IniFilename": 32, "Fonts": 56, "WantCaptureMouse": 200, "MousePos": 248, "InputQueueCharacters": 3064}},
+    "ImDrawData": {"size": 80, "align": 8, "fields": {"Valid": 0, "TotalIdxCount": 8, "TotalVtxCount": 12, "CmdLists": 16, "DisplayPos": 32, "DisplaySize": 40, "FramebufferScale": 48, "Textures": 64}},
+    "ImDrawList": {"size": 248, "align": 8, "fields": {"CmdBuffer": 0, "IdxBuffer": 16, "VtxBuffer": 32}},
+    "ImTextureData": {"size": 96, "align": 8, "fields": {"Status": 4, "TexID": 24, "Format": 32, "Width": 36, "Height": 40, "BytesPerPixel": 44, "Pixels": 48, "UpdateRect": 64, "Updates": 72, "UnusedFrames": 88, "WantDestroyNextFrame": 95}}
   }
 }

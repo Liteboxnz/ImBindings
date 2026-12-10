@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace ImBindings;
 
 /// <summary>
@@ -34,6 +36,20 @@ public readonly struct ImGuiIO
         set => Native.IoSetDisplaySize(_handle, value.X, value.Y);
     }
 
+    /// <summary>
+    /// Pixels per display unit. A HiDPI window whose framebuffer is twice the window size uses (2, 2).
+    /// Mouse positions stay in window coordinates. The scale is copied into <see cref="ImDrawData.FramebufferScale"/>.
+    /// </summary>
+    public Vec2 DisplayFramebufferScale
+    {
+        get
+        {
+            Native.IoGetDisplayFramebufferScale(_handle, out var x, out var y);
+            return new Vec2(x, y);
+        }
+        set => Native.IoSetDisplayFramebufferScale(_handle, value.X, value.Y);
+    }
+
     public float DeltaTime
     {
         get => Native.IoGetDeltaTime(_handle);
@@ -54,9 +70,8 @@ public readonly struct ImGuiIO
     public bool WantCaptureKeyboard => Native.IoGetWantCaptureKeyboard(_handle) != 0;
 
     /// <summary>
-    /// Assign null to disable the ini file. Dear ImGui stores the pointer, so a managed
-    /// string cannot be assigned here. Use <see cref="SetIniFilename"/> for bytes that
-    /// outlive the context.
+    /// Path of the ini file. Null disables it. The native library copies the bytes,
+    /// so the managed string does not have to stay alive.
     /// </summary>
     public string? IniFilename
     {
@@ -67,13 +82,20 @@ public readonly struct ImGuiIO
         }
         set
         {
-            if (value is not null)
-                throw new ArgumentException("Assign null to disable the ini file, or call SetIniFilename with a stable UTF-8 pointer.", nameof(value));
-            Native.IoSetIniFilename(_handle, 0);
+            if (value is null)
+            {
+                Native.IoSetIniFilename(_handle, 0);
+                return;
+            }
+
+            var bytes = Encoding.UTF8.GetBytes(value + "\0");
+            unsafe
+            {
+                fixed (byte* buffer = bytes)
+                    Native.IoSetIniFilename(_handle, (nint)buffer);
+            }
         }
     }
-
-    public unsafe void SetIniFilename(byte* filename) => Native.IoSetIniFilename(_handle, (nint)filename);
 
     public void AddMousePosEvent(float x, float y) => Native.IoAddMousePosEvent(_handle, x, y);
 
@@ -84,4 +106,10 @@ public readonly struct ImGuiIO
     public void AddKeyEvent(int key, bool down) => Native.IoAddKeyEvent(_handle, key, down ? 1 : 0);
 
     public void AddInputCharacter(uint c) => Native.IoAddInputCharacter(_handle, c);
+
+    public void AddFocusEvent(bool focused) => Native.IoAddFocusEvent(_handle, focused ? 1 : 0);
+
+    public void AddKeyEvent(ImGuiKey key, bool down) => AddKeyEvent((int)key, down);
+
+    public ImFontAtlas Fonts => new(Native.IoGetFonts(_handle));
 }

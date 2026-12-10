@@ -31,3 +31,18 @@ ImTextureRef: identical  size=16 align=8
 ImVec2: identical  size=8 align=4
 ImVec4: identical  size=16 align=4
 ImVector_int: size 16->12  align 8->4
+ImDrawData: size 80->64  align 8->4
+  DisplayPos: 32 -> 28
+  DisplaySize: 40 -> 36
+  FramebufferScale: 48 -> 44
+  Textures: 64 -> 56
+ImDrawList: size 248->200  align 8->8
+  IdxBuffer: 16 -> 12
+  VtxBuffer: 32 -> 24
+ImTextureData: size 96->80  align 8->8
+  TexID: 24 -> 16
+  Pixels: 48 -> 40
+  UpdateRect: 64 -> 52
+  Updates: 72 -> 60
+  UnusedFrames: 88 -> 72
+  WantDestroyNextFrame: 95 -> 79
