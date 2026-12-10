@@ -4,8 +4,24 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IsPackable>true</IsPackable>
-    <NuspecFile>$(MSBuildThisFileDirectory)ImBindings.ImGui.nuspec</NuspecFile>
-    <NuspecProperties>version=$(PackageVersion)</NuspecProperties>
-    <NoWarn>$(NoWarn);NU5104;NU5125</NoWarn>
+    <PackageId>ImBindings.ImGui</PackageId>
+    <Authors>ImBindings</Authors>
+    <Description>Static Dear ImGui libraries for win-x64, linux-x64, osx-x64, osx-arm64, and browser-wasm. Archives live under native/ and are passed to the linker only, so a browser-wasm publish does not copy them into the site. MSBuild targets are in buildTransitive so they flow to every referencing project.</Description>
+    <PackageLicenseFile>include/LICENSE.txt</PackageLicenseFile>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5104;NU5125;NU5128</NoWarn>
   </PropertyGroup>
+
+  <!--
+    NuspecBasePath is the staged package root (include, native, layout, buildTransitive).
+    Files are packed from here instead of a nuspec files list. Current SDKs ignore
+    that list, and native/ is not a NuGet runtime folder, so the archives are not
+    copy-local assets.
+  -->
+  <ItemGroup>
+    <None Include="$(NuspecBasePath)/include/**/*" Pack="true" PackagePath="include/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(NuspecBasePath)/native/**/*" Pack="true" PackagePath="native/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(NuspecBasePath)/layout/**/*" Pack="true" PackagePath="layout/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(NuspecBasePath)/buildTransitive/**/*" Pack="true" PackagePath="buildTransitive/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>
