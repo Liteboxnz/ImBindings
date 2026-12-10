@@ -6,9 +6,10 @@ on:
 permissions:
   contents: write
 
-# Tag pushes (v*) build every RID and publish one GitHub Release containing
-# the merged tree, a zip, and ImBindings.ImGui.<version>.nupkg.
-# workflow_dispatch builds and uploads the per-RID artifacts only.
+# Every run builds each RID, then packs one ImBindings.ImGui package whose
+# version is the UTC date (YYYY.M.D). Per-RID uploads and the combined package
+# expire after 3 days. A run dispatched from a v* tag also publishes that
+# package as a GitHub Release.
 #
 # browser-wasm is wasm32, produced with the emsdk version pinned below.
 # Link that .a with a .NET browser-wasm SDK that uses a compatible emscripten.
@@ -81,11 +82,11 @@ jobs:
           name: native-${{ matrix.rid }}
           path: dist
           if-no-files-found: error
+          retention-days: 3
 
   release:
-    name: Publish GitHub release
+    name: Package combined natives
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -99,10 +100,12 @@ jobs:
           merge-multiple: false
 
       - name: Stage package
+        id: version
         run: |
           set -euo pipefail
           python3 scripts/stage_release.py --artifacts artifacts --stage stage
-          version="${GITHUB_REF_NAME#v}"
+          version="$(date -u +%Y.%-m.%-d)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "PACKAGE_VERSION=${version}" >> "$GITHUB_ENV"
 
       - name: Setup .NET
@@ -135,7 +138,16 @@ jobs:
           checksums.write_text("\n".join(lines) + "\n")
           PY
 
+      - name: Upload combined package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImBindings.ImGui-${{ steps.version.outputs.version }}
+          path: nupkg
+          if-no-files-found: error
+          retention-days: 3
+
       - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
