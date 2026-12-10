@@ -15,7 +15,7 @@ cmake_minimum_required(VERSION 3.20)
 # Install layout matches a NuGet package that flows through buildTransitive:
 #   buildTransitive/ImBindings.ImGui.targets
 #   include/                         public headers + imconfig_bindings.h
-#   runtimes/<rid>/native/           imgui.lib or libimgui.a
+#   native/<rid>/                    imgui.lib or libimgui.a (link input, not a runtime asset)
 #   layout/<rid>.json                sizeof/offsetof report from the probe
 #
 # IMBIND_RID defaults from the host. Set it explicitly in CI.
@@ -107,10 +107,10 @@ if(IMBIND_BUILD_DEMO)
     if(NOT MSVC)
         target_compile_options(imgui_demo PRIVATE -Wno-unused-parameter -fsigned-char)
     endif()
-    install(TARGETS imgui_demo ARCHIVE DESTINATION "runtimes/${IMBIND_RID}/native")
+    install(TARGETS imgui_demo ARCHIVE DESTINATION "native/${IMBIND_RID}")
 endif()
 
-install(TARGETS imgui ARCHIVE DESTINATION "runtimes/${IMBIND_RID}/native")
+install(TARGETS imgui ARCHIVE DESTINATION "native/${IMBIND_RID}")
 
 install(FILES
     "${IMGUI_DIR}/imgui.h"

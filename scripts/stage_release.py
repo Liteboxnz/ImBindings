@@ -71,7 +71,7 @@ def main() -> int:
             print(f"missing layout report: {layout_path}", file=sys.stderr)
             return 1
         layouts[rid] = load_layout(layout_path)
-        native = root / "runtimes" / rid / "native"
+        native = root / "native" / rid
         if not native.is_dir() or not any(native.iterdir()):
             print(f"missing static library under {native}", file=sys.stderr)
             return 1
@@ -101,15 +101,15 @@ def main() -> int:
     stage = args.stage
     if stage.exists():
         shutil.rmtree(stage)
-    (stage / "runtimes").mkdir(parents=True)
+    (stage / "native").mkdir(parents=True)
     (stage / "layout").mkdir(parents=True)
     shutil.copytree(include_src, stage / "include")
     (stage / "buildTransitive").mkdir()
     shutil.copy2(targets_src, stage / "buildTransitive" / "ImBindings.ImGui.targets")
 
     for rid in REQUIRED:
-        src = args.artifacts / f"native-{rid}" / "runtimes" / rid
-        shutil.copytree(src, stage / "runtimes" / rid)
+        src = args.artifacts / f"native-{rid}" / "native" / rid
+        shutil.copytree(src, stage / "native" / rid)
         shutil.copy2(
             args.artifacts / f"native-{rid}" / "layout" / f"{rid}.json",
             stage / "layout" / f"{rid}.json",
