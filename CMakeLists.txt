@@ -68,6 +68,7 @@ set(IMBIND_SOURCES
     "${IMGUI_DIR}/imgui_draw.cpp"
     "${IMGUI_DIR}/imgui_tables.cpp"
     "${IMGUI_DIR}/imgui_widgets.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/imbindings_api.cpp"
 )
 
 add_library(imgui STATIC ${IMBIND_SOURCES})
@@ -121,6 +122,7 @@ install(FILES
     "${IMGUI_DIR}/imstb_truetype.h"
     "${IMGUI_DIR}/LICENSE.txt"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/imconfig_bindings.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/imbindings_api.h"
     DESTINATION include
 )
 
