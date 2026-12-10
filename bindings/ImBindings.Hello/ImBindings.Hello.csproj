@@ -7,7 +7,10 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Desktop links the static library with NativeAOT. browser-wasm uses the package's NativeFileReference instead. -->
     <PublishAot Condition="'$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != 'browser-wasm'">true</PublishAot>
+    <!-- Local sample links the libraries already built into release/. The packed package does the same via buildTransitive. -->
+    <ImBindingsNativeRoot>$(MSBuildThisFileDirectory)..\..\release\native\</ImBindingsNativeRoot>
   </PropertyGroup>
+  <Import Project="..\..\packaging\ImBindings.ImGui.targets" />
   <ItemGroup>
     <ProjectReference Include="..\ImBindings.ImGui.Bindings\ImBindings.ImGui.Bindings.csproj" />
   </ItemGroup>

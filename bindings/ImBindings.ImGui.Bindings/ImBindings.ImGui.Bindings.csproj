@@ -5,9 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>ImBindings</RootNamespace>
+    <AssemblyName>ImBindings.ImGui</AssemblyName>
     <Description>C# bindings for the ImBindings.ImGui static libraries. The same API is used on desktop NativeAOT and browser-wasm.</Description>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="ImBindings.ImGui" Version="2026.12.10" />
-  </ItemGroup>
 </Project>

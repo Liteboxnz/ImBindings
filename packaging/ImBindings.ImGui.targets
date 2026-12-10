@@ -19,24 +19,26 @@
 
   <PropertyGroup>
     <_ImBindingsRoot>$(MSBuildThisFileDirectory)..\</_ImBindingsRoot>
+    <_ImBindingsNativeRoot Condition="'$(ImBindingsNativeRoot)' != ''">$(ImBindingsNativeRoot)</_ImBindingsNativeRoot>
+    <_ImBindingsNativeRoot Condition="'$(ImBindingsNativeRoot)' == ''">$(_ImBindingsRoot)native\</_ImBindingsNativeRoot>
     <ImBindingsImGuiInclude Condition="'$(ImBindingsImGuiInclude)' == ''">$(_ImBindingsRoot)include\</ImBindingsImGuiInclude>
     <_ImBindingsRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_ImBindingsRid>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'win-x64'">
-    <ImBindingsImGuiLib>$(_ImBindingsRoot)native\win-x64\imgui.lib</ImBindingsImGuiLib>
+  <PropertyGroup Condition="'$(ImBindingsImGuiLib)' == '' and '$(_ImBindingsRid)' == 'win-x64'">
+    <ImBindingsImGuiLib>$(_ImBindingsNativeRoot)win-x64\imgui.lib</ImBindingsImGuiLib>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'linux-x64'">
-    <ImBindingsImGuiLib>$(_ImBindingsRoot)native\linux-x64\libimgui.a</ImBindingsImGuiLib>
+  <PropertyGroup Condition="'$(ImBindingsImGuiLib)' == '' and '$(_ImBindingsRid)' == 'linux-x64'">
+    <ImBindingsImGuiLib>$(_ImBindingsNativeRoot)linux-x64\libimgui.a</ImBindingsImGuiLib>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'osx-x64'">
-    <ImBindingsImGuiLib>$(_ImBindingsRoot)native\osx-x64\libimgui.a</ImBindingsImGuiLib>
+  <PropertyGroup Condition="'$(ImBindingsImGuiLib)' == '' and '$(_ImBindingsRid)' == 'osx-x64'">
+    <ImBindingsImGuiLib>$(_ImBindingsNativeRoot)osx-x64\libimgui.a</ImBindingsImGuiLib>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'osx-arm64'">
-    <ImBindingsImGuiLib>$(_ImBindingsRoot)native\osx-arm64\libimgui.a</ImBindingsImGuiLib>
+  <PropertyGroup Condition="'$(ImBindingsImGuiLib)' == '' and '$(_ImBindingsRid)' == 'osx-arm64'">
+    <ImBindingsImGuiLib>$(_ImBindingsNativeRoot)osx-arm64\libimgui.a</ImBindingsImGuiLib>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(_ImBindingsRid)' == 'browser-wasm'">
-    <ImBindingsImGuiLib>$(_ImBindingsRoot)native\browser-wasm\libimgui.a</ImBindingsImGuiLib>
+  <PropertyGroup Condition="'$(ImBindingsImGuiLib)' == '' and '$(_ImBindingsRid)' == 'browser-wasm'">
+    <ImBindingsImGuiLib>$(_ImBindingsNativeRoot)browser-wasm\libimgui.a</ImBindingsImGuiLib>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(_ImBindingsRid)' == 'browser-wasm' and '$(ImBindingsImGuiLib)' != ''">

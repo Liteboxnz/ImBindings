@@ -1,4 +1,4 @@
-name: Build static libraries
+name: Pack ImBindings.ImGui
 
 on:
   workflow_dispatch:
@@ -6,10 +6,11 @@ on:
 permissions:
   contents: write
 
-# Every run builds each RID, then packs one ImBindings.ImGui package whose
-# version is the UTC date (YYYY.M.D). Per-RID uploads and the combined package
-# expire after 3 days. A run dispatched from a v* tag also publishes that
-# package as a GitHub Release.
+# Dispatch this workflow to build win-x64, linux-x64, osx-x64, osx-arm64, and
+# browser-wasm, then pack one ImBindings.ImGui nupkg. The package contains the
+# C# bindings plus every static library. Its version is the UTC date (YYYY.M.D).
+# Per-RID uploads and the combined package expire after 3 days. A run dispatched
+# from a v* tag also publishes that package as a GitHub Release.
 #
 # browser-wasm is wasm32, produced with the emsdk version pinned below.
 # Link that .a with a .NET browser-wasm SDK that uses a compatible emscripten.
@@ -116,26 +117,41 @@ jobs:
       - name: Pack
         run: |
           set -euo pipefail
-          dotnet restore packaging/ImBindings.ImGui.csproj
+          dotnet build bindings/ImBindings.ImGui.Bindings/ImBindings.ImGui.Bindings.csproj -c Release --nologo
           dotnet pack packaging/ImBindings.ImGui.csproj \
             -p:PackageVersion="${PACKAGE_VERSION}" \
             -p:NuspecBasePath="${GITHUB_WORKSPACE}/stage" \
-            -o nupkg \
-            --no-build
+            -p:ImBindingsBindingsDll="${GITHUB_WORKSPACE}/bindings/ImBindings.ImGui.Bindings/bin/Release/net8.0/ImBindings.ImGui.dll" \
+            -o nupkg
           python3 - <<'PY'
-          import hashlib, pathlib, shutil, zipfile
+          import hashlib, pathlib, zipfile
+          required = (
+              "lib/net8.0/ImBindings.ImGui.dll",
+              "native/win-x64/imgui.lib",
+              "native/linux-x64/libimgui.a",
+              "native/osx-x64/libimgui.a",
+              "native/osx-arm64/libimgui.a",
+              "native/browser-wasm/libimgui.a",
+              "buildTransitive/ImBindings.ImGui.targets",
+          )
+          nupkgs = sorted(pathlib.Path("nupkg").glob("*.nupkg"))
+          if len(nupkgs) != 1:
+              raise SystemExit(f"expected one nupkg, found {nupkgs}")
+          with zipfile.ZipFile(nupkgs[0]) as package:
+              names = set(package.namelist())
+          missing = [path for path in required if path not in names]
+          if missing:
+              raise SystemExit("package is missing: " + ", ".join(missing))
           root = pathlib.Path("stage")
           zip_path = pathlib.Path("nupkg") / "ImBindings.ImGui-native.zip"
           with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
               for path in sorted(root.rglob("*")):
                   if path.is_file():
                       archive.write(path, path.relative_to(root).as_posix())
-          digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-          checksums = pathlib.Path("nupkg/SHA256SUMS")
-          lines = [f"{digest}  {zip_path.name}"]
-          for nupkg in sorted(pathlib.Path("nupkg").glob("*.nupkg")):
-              lines.append(f"{hashlib.sha256(nupkg.read_bytes()).hexdigest()}  {nupkg.name}")
-          checksums.write_text("\n".join(lines) + "\n")
+          lines = []
+          for path in [zip_path, *nupkgs]:
+              lines.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
+          pathlib.Path("nupkg/SHA256SUMS").write_text("\n".join(lines) + "\n")
           PY
 
       - name: Upload combined package
